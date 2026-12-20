@@ -227,5 +227,35 @@ class UpdateTests(unittest.TestCase):
             with self.assertRaises(OSError):apply_update({'schema':1,'install_dir':str(install),'stage_dir':str(stage),'version':'0.10.0'},restart=False)
         self.assertEqual((install/'Blockwerk.exe').read_bytes(),b'OLD-APP-TEST')
 
+    def test_native_posix_never_offers_source_archive_as_native_update(self):
+        source = {'filename':'source.zip','sha256':'a'*64,'size':20,'kind':'source'}
+        native = {'filename':'native.tar.gz','sha256':'b'*64,'size':30,'kind':'native'}
+        feed = {'schema':1,'version':'0.10.0','assets':{'linux-x86_64':source},
+                'native_assets':{'linux-x86_64':native}}
+        self.package()
+        with patch.object(self.manager,'_manifest',return_value=feed), patch('blockwerk.updates.sys.platform','linux'), patch('blockwerk.updates.sys.frozen',True,create=True), patch('blockwerk.updates.platform_key',return_value='linux-x86_64'):
+            result=self.manager.check()
+            self.assertEqual(result['asset']['filename'],'native.tar.gz')
+            feed.pop('native_assets')
+            self.assertFalse(self.manager.check()['available'])
+        with patch.object(self.manager,'_manifest',return_value=feed), patch('blockwerk.updates.sys.platform','linux'), patch('blockwerk.updates.sys.frozen',False,create=True), patch('blockwerk.updates.platform_key',return_value='linux-x86_64'):
+            self.assertEqual(self.manager.check()['asset']['kind'],'source')
+
+    def test_official_channel_replaces_broken_saved_channel_and_persists(self):
+        from blockwerk.updates import OFFICIAL_FEED
+        self.package()
+        self.manager.state['last_check']=100
+        self.manager.use_official_source()
+        reloaded=UpdateManager(self.manager.root)
+        self.assertEqual(reloaded.source,{'kind':'https','location':OFFICIAL_FEED})
+        self.assertEqual(reloaded.state['last_check'],0)
+
+    def test_source_installer_rejects_native_package_before_extraction(self):
+        with patch('blockwerk.updates.sys.platform','linux'), patch('blockwerk.source_updates.stage_source') as stage:
+            with self.assertRaises(core.LauncherError):
+                self.manager.stage_update({'asset':{'kind':'native'}},self.root/'absent',threading.Event(),lambda _:None)
+            stage.assert_not_called()
+
 
 if __name__=='__main__':unittest.main()
+

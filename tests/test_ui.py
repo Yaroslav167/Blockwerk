@@ -238,6 +238,25 @@ class UiTests(unittest.TestCase):
         self.assertEqual(self.window.launch_version(),'25w01a')
         self.assertFalse(any(self.service.root.rglob('level.dat')))
 
+    def test_republished_update_discards_previous_download_even_at_same_version(self):
+        old={'version':'0.10.0','newer':True,'available':True,'notes':'',
+             'source':dict(self.window.updates.source),'asset':{'sha256':'a'*64},'package_source':'old'}
+        self.window.update_info=old
+        self.window.update_package=Path(self.temp.name)/'download.zip'
+        self.window.update_checked(dict(old,asset={'sha256':'b'*64},package_source='new'))
+        self.assertIsNone(self.window.update_package)
+        self.assertFalse(self.window.update_install_button.isEnabled())
+
+    def test_official_channel_reset_keeps_personal_settings_and_clears_download(self):
+        self.window.update_package=Path(self.temp.name)/'download.zip'
+        self.service.settings.offline_name='Alex'
+        with patch.object(self.window,'check_updates') as check:
+            self.window.use_official_updates()
+        check.assert_called_once()
+        self.assertIsNone(self.window.update_package)
+        self.assertEqual(self.service.settings.offline_name,'Alex')
+        self.assertIn('github.com/Yaroslav167/Blockwerk',self.window.updates.source['location'])
+
 
 if __name__ == "__main__":
     unittest.main()
