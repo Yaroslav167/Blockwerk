@@ -978,6 +978,7 @@ class LauncherWindow(QMainWindow):
         self.update_source_label=label("", "muted", True)
         self.update_source_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         content.addWidget(self.update_source_label)
+        content.addWidget(button(tr('Offiziellen Updatekanal verwenden'),self.use_official_updates,'link'))
         content.addWidget(button(tr("Lokalen Updateordner wählen …"),self.choose_update_folder))
         content.addWidget(label(tr("Der lokale Kanal liest Blockwerk-Updates.json und das passende Paket aus dem Ausgabeordner. Ein Update ist erst verfügbar, wenn dort eine neue Launcher-Ausgabe veröffentlicht wurde."),"muted",True))
         self.update_url_input=QLineEdit()
@@ -1023,6 +1024,16 @@ class LauncherWindow(QMainWindow):
         try:self.updates.set_automatic(enabled)
         except Exception as error:self.update_status.setText(human_error(error))
 
+    def use_official_updates(self):
+        if self.busy or self.update_check_running:return
+        try:
+            self.updates.use_official_source()
+            self.update_info=None;self.update_package=None
+            self.update_url_input.setText(self.updates.source['location'])
+            self.refresh_update_status()
+            self.check_updates()
+        except Exception as error:self.update_status.setText(human_error(error))
+
     def choose_update_folder(self):
         folder=QFileDialog.getExistingDirectory(self,tr("Ordner mit Blockwerk-Updates.json auswählen"))
         if folder:
@@ -1061,7 +1072,9 @@ class LauncherWindow(QMainWindow):
         if result.get('source')!=self.updates.source:
             self.refresh_update_status()
             return
-        if not self.update_info or self.update_info['version']!=result['version']:self.update_package=None
+        if not self.update_info or any(self.update_info.get(key)!=result.get(key)
+                                      for key in ('version','asset','package_source','source')):
+            self.update_package=None
         self.update_info=result
         self.refresh_update_status()
 
@@ -1076,7 +1089,7 @@ class LauncherWindow(QMainWindow):
                 self.events.status.emit,self.events.progress.emit))
 
     def install_update(self):
-        if self.busy or not self.update_package or not self.update_info:return
+        if self.busy or self.update_check_running or not self.update_package or not self.update_info or not self.updates.can_install():return
         self.run_task('update_prepare',lambda:self.updates.stage_update(self.update_info,self.update_package,
             self.cancel_event,self.events.status.emit))
 

@@ -24,6 +24,7 @@ WEEK = 7 * 24 * 60 * 60
 RETRY = 60 * 60
 MAX_PACKAGE = 512 * 1024 * 1024
 MAX_EXPANDED = 1536 * 1024 * 1024
+OFFICIAL_FEED = 'https://github.com/Yaroslav167/Blockwerk/releases/latest/download/Blockwerk-Updates.json'
 
 
 def release_version(value):
@@ -107,6 +108,9 @@ class UpdateManager:
             self.state['automatic']=bool(enabled)
             self.save()
 
+    def use_official_source(self):
+        self.set_source('https', OFFICIAL_FEED)
+
     def due(self,now=None):
         now=time.time() if now is None else now
         if not self.state.get('automatic',True) or not self.source.get('location'):
@@ -162,6 +166,13 @@ class UpdateManager:
             newer=release_version(version)>release_version(VERSION)
             assets=data.get('assets',{})
             if not isinstance(assets,dict):raise LauncherError(tr("Die Update-Paketliste ist ungültig."))
+            # Existing source installations keep using the compatible source
+            # feed. Frozen POSIX apps prefer architecture-specific native apps.
+            if sys.platform != 'win32' and getattr(sys, 'frozen', False):
+                native_assets = data.get('native_assets', {})
+                if not isinstance(native_assets, dict):
+                    raise LauncherError(tr("Die Update-Paketliste ist ungültig."))
+                assets = native_assets
             result={'version':version,'newer':newer,'notes':str(data.get('notes',''))[:4000],
                     'available':False,'platform':platform_key(),'source':source}
             if newer and result['platform'] in assets:
@@ -315,6 +326,9 @@ class UpdateManager:
         return sys.platform in ('darwin', 'linux') and not getattr(sys, 'frozen', False) and (Path(__file__).resolve().parent.parent / 'release-source.json').is_file()
 
     def stage_update(self, info, package, cancel, notify):
+        expected_kind = 'native' if sys.platform == 'win32' else 'source'
+        if info.get('asset', {}).get('kind', expected_kind) != expected_kind:
+            raise LauncherError(tr('Dieses Paket bitte manuell installieren.'))
         if sys.platform == 'win32':return self.stage_windows(info, package, cancel, notify)
         if not self.can_install():
             raise LauncherError(tr('Dieses Paket bitte manuell installieren.'))

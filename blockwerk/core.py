@@ -30,7 +30,7 @@ import webbrowser
 import requests
 from minecraft_launcher_lib import command, install, microsoft_account, runtime, utils
 
-VERSION = "0.9.1"
+VERSION = "0.9.2"
 REDIRECT_URI = "http://localhost:29147/callback"
 MANIFEST_URL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 

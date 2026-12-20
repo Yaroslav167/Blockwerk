@@ -1995,4 +1995,5 @@ EN.update({'Dieses Paket bitte manuell installieren.': 'Please install this pack
 
 EN.update({'Die Microsoft-App ist registriert. Die Minecraft-API-Freigabe bleibt offen. Eine vollständige Minecraft-Anmeldung ist deshalb nicht zugesichert. Der lokale Modus ohne Konto bleibt verfügbar.': 'The Microsoft app is registered. Minecraft API approval remains pending. Full Minecraft sign-in is therefore not guaranteed. Local mode without an account remains available.'})
 
+EN['Offiziellen Updatekanal verwenden'] = 'Use official update channel'
 REVERSE = {value: key for key, value in EN.items()}
